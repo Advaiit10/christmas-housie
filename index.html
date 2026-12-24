@@ -1,0 +1,545 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Christmas Housie 2026</title>
+<meta name="description" content="Christmas Housie 2026, a live housie game for 12 people. Tap your name to open your ticket.">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{font-family:"Trebuchet MS",Arial,sans-serif;color:#fff6e0;min-height:100vh;padding:18px 12px 40px;
+    background:radial-gradient(ellipse at top,#1d5e3a 0%,#0d2d1c 55%,#2a0208 100%)}
+  h1,h2{font-family:"Mountains of Christmas",Georgia,serif;color:#ffe27a;margin:0}
+  .lights{height:10px;border-radius:8px;margin:0 auto 16px;max-width:900px;background:linear-gradient(90deg,#ff4d5e,#ffe27a,#6fd09a,#9fdcff,#ff4d5e,#ffe27a,#6fd09a,#9fdcff);box-shadow:0 0 14px rgba(255,226,122,.6)}
+  .wrap{max-width:900px;margin:0 auto}
+  .panel{background:linear-gradient(180deg,rgba(255,246,224,.1),rgba(255,246,224,.04));border:2px solid #d61f2c;border-radius:20px;padding:16px;box-shadow:0 0 0 3px #0d2d1c,0 12px 30px rgba(0,0,0,.4);margin-bottom:16px}
+  .panel h2{font-size:22px;margin-bottom:10px}
+  button{font:inherit;font-weight:700;border:none;border-radius:999px;padding:12px 20px;cursor:pointer;color:#fff;background:linear-gradient(180deg,#ff6b6b,#b3121f);text-shadow:0 1px 0 #6a0a12;box-shadow:0 6px 18px rgba(214,31,44,.45);min-height:44px}
+  button:disabled{opacity:.4;cursor:not-allowed}
+  .ghost{background:rgba(255,246,224,.12);box-shadow:none;border:1px solid rgba(255,246,224,.3)}
+  .gold{background:linear-gradient(180deg,#ffe27a,#e0a526);color:#4a0710;text-shadow:none}
+  [hidden]{display:none!important}
+  .status{text-align:center;font-size:12px;opacity:.85;margin:0 0 12px}
+  .status.bad{color:#ffb3b3;opacity:1}
+  .setup{max-width:900px;margin:0 auto 16px;padding:12px 16px;border-radius:14px;background:rgba(214,31,44,.35);border:1px solid #ff8a8a;font-size:14px}
+
+  /* screen 1 */
+  #home{text-align:center;padding-top:10px}
+  #home h1{font-size:clamp(40px,9vw,72px);text-shadow:0 4px 0 #7a1020,0 0 26px rgba(255,226,122,.4);line-height:1.05}
+  #home .year{font-family:Georgia,serif;font-size:clamp(22px,5vw,34px);margin-top:6px;letter-spacing:3px}
+  #home .hint{opacity:.8;margin:14px 0 22px;font-size:15px}
+  .names{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;max-width:620px;margin:0 auto}
+  @media (min-width:640px){.names{grid-template-columns:repeat(3,1fr)}}
+  .nbtn{padding:18px 10px;border-radius:16px;border:2px solid rgba(245,197,66,.5);background:rgba(255,246,224,.08);color:#fff6e0;font:inherit;font-weight:700;font-size:17px;cursor:pointer;box-shadow:none;min-height:60px}
+  .nbtn.host{border-color:#ffe27a;background:linear-gradient(180deg,rgba(255,107,107,.35),rgba(179,18,31,.35))}
+  .nbtn small{display:block;font-size:10px;font-weight:400;opacity:.75;letter-spacing:1px;text-transform:uppercase;margin-bottom:3px}
+
+  /* screen 2 */
+  .topbar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+  .topbar h2{font-size:clamp(22px,6vw,30px)}
+
+  /* tickets */
+  .ticket{border-radius:16px;padding:10px;background:repeating-linear-gradient(45deg,#1d5e3a 0 12px,#164a2d 12px 24px);border:4px double #ffe27a;max-width:620px;margin:0 auto}
+  .thead{display:flex;justify-content:space-between;align-items:center;gap:8px;background:linear-gradient(180deg,#fff7e0,#ffe7e7);border-radius:12px;padding:8px 12px;margin-bottom:10px;font-family:Georgia,serif;color:#4a0710}
+  .thead b{font-size:18px}
+  .sc{font-size:12px;background:#4a0710;color:#ffe27a;border-radius:999px;padding:4px 10px;white-space:nowrap}
+  .tg{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:4px}
+  .tc{position:relative;height:clamp(54px,14vw,66px);border-radius:8px;display:flex;align-items:center;justify-content:center;text-align:center;padding:2px;background:radial-gradient(circle at 30% 25%,#fffdf4,#efe3c4);color:#2a0a0e;font-family:Georgia,serif;font-weight:700;font-size:clamp(7.5px,2.2vw,11px);line-height:1.05;overflow:hidden;user-select:none;min-width:0}
+  .tc span{position:relative;z-index:1;overflow-wrap:anywhere;hyphens:auto}
+  .tc.blank{background:rgba(40,0,6,.35);box-shadow:inset 0 2px 6px rgba(0,0,0,.5)}
+  .tc.callable{cursor:pointer;box-shadow:0 0 0 3px #ff4d5e,0 0 16px rgba(255,226,122,.95)}
+  .tc.crossed span{opacity:.5}
+  .bar2{position:absolute;left:-10%;width:120%;top:50%;height:6px;z-index:2;transform-origin:center;transform:rotate(var(--r)) scaleX(1);pointer-events:none}
+  .bar2.a{--r:45deg}.bar2.b{--r:-45deg}
+  .c-candy .bar2{background:repeating-linear-gradient(-45deg,#d61f2c 0 5px,#fff 5px 10px);border-radius:4px;box-shadow:0 0 5px rgba(255,255,255,.6)}
+  .c-frost .bar2{height:4px;background:linear-gradient(90deg,transparent,#e8f8ff,#fff,#e8f8ff,transparent);box-shadow:0 0 10px #9fdcff}
+  .animating .bar2{transform:rotate(var(--r)) scaleX(0)}
+  .animating .bar2.a{animation:grow .5s cubic-bezier(.5,0,.2,1) forwards}
+  .animating .bar2.b{animation:grow .5s .35s cubic-bezier(.5,0,.2,1) forwards}
+  .c-frost.animating .bar2.a{animation-duration:.6s}.c-frost.animating .bar2.b{animation-duration:.6s;animation-delay:.4s}
+  .flake{position:absolute;left:50%;top:50%;font-size:18px;color:#dff4ff;text-shadow:0 0 10px #9fdcff;z-index:3;transform:translate(-50%,-50%) scale(1)}
+  .animating .flake{transform:translate(-50%,-50%) scale(0);animation:pop .5s .9s cubic-bezier(.2,1.6,.4,1) forwards}
+  @keyframes grow{from{transform:rotate(var(--r)) scaleX(0)}to{transform:rotate(var(--r)) scaleX(1)}}
+  @keyframes pop{to{transform:translate(-50%,-50%) scale(1)}}
+
+  /* lists */
+  .callbox{display:flex;flex-wrap:wrap;gap:8px}
+  .chip{padding:7px 12px;border-radius:999px;background:rgba(255,246,224,.08);border:1px solid rgba(255,246,224,.2);font-size:14px}
+  .chip.top{background:linear-gradient(180deg,#ffe27a,#e0a526);color:#4a0710;font-weight:700;border-color:transparent}
+  .prize{display:flex;justify-content:space-between;gap:8px;padding:10px 12px;border-radius:12px;margin-bottom:6px;border:1px dashed rgba(255,246,224,.3);font-size:15px}
+  .prize small{display:block;opacity:.75;font-size:12px}
+  .empty{opacity:.7;font-size:14px}
+  .board{display:grid;grid-template-columns:repeat(10,1fr);gap:4px;margin-top:8px}
+  .bc{min-height:30px;border-radius:7px;display:flex;align-items:center;justify-content:center;text-align:center;font-size:8.5px;padding:2px;line-height:1.05;background:rgba(255,246,224,.07);color:rgba(255,246,224,.45);border:1px solid rgba(255,246,224,.12)}
+  .bc.on{background:linear-gradient(180deg,#ff6b6b,#b3121f);color:#fff;font-weight:700;border-color:transparent}
+  .hostrow{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+  .pick{font:inherit;padding:10px 12px;border-radius:12px;width:100%;max-width:340px;background:#1d5e3a;color:#fff6e0;border:2px solid rgba(245,197,66,.5)}
+
+  /* cross-off animations */
+  .toast{position:fixed;left:50%;bottom:18px;transform:translate(-50%,140px);background:linear-gradient(180deg,#ffe27a,#e0a526);color:#4a0710;padding:12px 20px;border-radius:999px;font-weight:700;transition:transform .4s;max-width:92vw;text-align:center;z-index:9}
+  .toast.show{transform:translate(-50%,0)}
+
+  /* reveal transition */
+  #trans{position:fixed;inset:0;z-index:50;display:none;align-items:center;justify-content:center;flex-direction:column;background:radial-gradient(circle,rgba(20,40,80,.94),rgba(5,8,20,.98));overflow:hidden}
+  #trans.show{display:flex;animation:fadeIn .3s ease}
+  #trans .flake{font-size:120px;color:#dff4ff;text-shadow:0 0 40px #9fdcff;animation:spin 1.2s linear infinite}
+  #trans .msgtxt{font-family:Georgia,serif;font-size:clamp(22px,6vw,30px);color:#ffe27a;margin-top:16px;letter-spacing:2px;text-align:center;padding:0 12px}
+  #trans .burst{position:absolute;width:12px;height:12px;border-radius:50%;background:#ffe27a;opacity:0;left:50%;top:50%}
+  #trans.show .burst{animation:burst 1.8s ease-out forwards}
+  #trans .burst:nth-child(2){animation-delay:.2s;background:#ff4d5e}
+  #trans .burst:nth-child(3){animation-delay:.4s;background:#9fdcff}
+  #trans .burst:nth-child(4){animation-delay:.6s;background:#6fd09a}
+  #trans .burst:nth-child(5){animation-delay:.8s;background:#fff}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  @keyframes fadeIn{from{opacity:0}to{opacity:1}}
+  @keyframes burst{0%{transform:translate(-50%,-50%) scale(1);opacity:1}100%{transform:translate(calc(-50% + var(--x,0px)),calc(-50% + var(--y,0px))) scale(.2);opacity:0}}
+
+  /* phones: portrait and landscape */
+  @media (max-width:600px){
+    .tg{gap:3px}
+    .tc{height:auto;aspect-ratio:1/1.1;font-size:8px}
+    .board{grid-template-columns:repeat(9,1fr)}
+    .names{grid-template-columns:repeat(2,1fr)}
+    .panel{padding:12px}
+  }
+  @media (orientation:landscape) and (max-height:520px){
+    body{padding:10px 14px}
+    .lights{margin-bottom:8px}
+    #home h1{font-size:44px}
+    .hint{margin:8px 0 12px}
+    .names{grid-template-columns:repeat(4,1fr);max-width:720px}
+    .nbtn{min-height:50px;padding:10px 8px;font-size:15px}
+    .tg{gap:3px}
+    .tc{height:auto;aspect-ratio:1/1;font-size:8px}
+    .ticket{max-width:520px}
+    .panel{margin-bottom:10px}
+  }
+  @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<!-- ============================================================
+     SETUP: paste your Supabase values here (step 3 of the guide)
+     ============================================================ -->
+<script>
+  const SUPABASE_URL = "https://nwprdhlbwocsoqvzqfis.supabase.co";
+  const SUPABASE_ANON_KEY = "sb_publishable_V7SreQSAXt497paZ7HGxSQ_jAw41-WH";
+</script>
+
+<div class="lights"></div>
+<div class="setup" id="setupWarn" hidden>Setup needed: open index.html and paste your Supabase Project URL and anon key at the top of the script. Until then, the game cannot save anything.</div>
+<div class="status" id="status">Connecting…</div>
+
+<!-- SCREEN 1: names -->
+<section id="home" class="wrap">
+  <h1>Christmas Housie</h1>
+  <div class="year">2026</div>
+  <p class="hint">Tap your name to open your ticket.</p>
+  <div class="names" id="names"></div>
+</section>
+
+<!-- SCREEN 2 -->
+<section id="game" class="wrap" hidden>
+  <div class="topbar">
+    <h2 id="who"></h2>
+    <button class="ghost" id="back">Back to names</button>
+  </div>
+
+  <div class="panel" id="hostPanel" hidden>
+    <h2>Host panel</h2>
+    <div class="hostrow">
+      <div>
+        <div style="font-family:Georgia,serif;font-size:clamp(28px,8vw,38px);color:#ffe27a" id="hcall">&mdash;</div>
+        <div style="font-size:13px;opacity:.85" id="hcount">0 of 90 called</div>
+      </div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap">
+        <button class="gold" id="draw">Continue · next word</button>
+        <button class="ghost" id="newGame">New game</button>
+      </div>
+    </div>
+    <div class="board" id="board"></div>
+    <div style="margin-top:18px">
+      <h2 style="font-size:20px;margin-bottom:8px">View a player's ticket (view only)</h2>
+      <select id="viewPick" class="pick"></select>
+      <div class="ticket" style="margin-top:12px">
+        <div class="thead"><b id="vname"></b><span class="sc" id="vsc"></span></div>
+        <div class="tg" id="vtg"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <h2>Your ticket</h2>
+    <div class="ticket">
+      <div class="thead"><b id="tname"></b><span class="sc" id="tsc"></span></div>
+      <div class="tg" id="tg"></div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <h2>Words called</h2>
+    <div class="callbox" id="called"></div>
+  </div>
+
+  <div class="panel">
+    <h2>Prizes still to be claimed</h2>
+    <div id="prizes"></div>
+  </div>
+</section>
+
+<div id="trans">
+  <span class="burst"></span><span class="burst"></span><span class="burst"></span><span class="burst"></span><span class="burst"></span>
+  <div class="flake">&#10052;</div>
+  <div class="msgtxt" id="transMsg">A word has come…</div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+/* ---------- words ---------- */
+const WORDS = [
+  "Bell","Star","Tree","Gift","Snow","Sleigh","Elf","Cookie","Candy","Stocking",
+  "Bow","Ornament","Tinsel","Wreath","Holly","Angel","Reindeer","Snowman","Mistletoe","Carol",
+  "Cocoa","Eggnog","Pudding","Pie","Cake","Cider","Ham","Turkey","Gingerbread","Fudge",
+  "Sled","Mitten","Scarf","Hat","Boots","Sock","Coat","Glove","Ribbon","Wrap",
+  "Lights","Candle","Lantern","Fireplace","Chimney","Yule","Log","Cabin","Village","Church",
+  "Santa","Rudolph","Dasher","Dancer","Prancer","Vixen","Comet","Cupid","Donner","Blitzen",
+  "Nutcracker","Teddy","Doll","Train","Drum","Kite","Puzzle","Robot","Ball","Puppet",
+  "Manger","Shepherd","Magi","Bethlehem","Crib","Choir","Harp","Trumpet","Chimes","Hymn",
+  "Peppermint","Lollipop","Gumdrop","Toffee","Marshmallow","Brittle","Sprinkles","Sugarplum","Chocolate","Caramel"
+];
+const N = WORDS.length;
+const HOST = "Advaiit";
+const PLAYERS = ["Advaiit","Biju","Kritika","Om Prakash","Parag","Pooja","Prathmesh","Sagar J","Sagar S","Shloka","Shruti","Vikas"];
+const PRIZES = [
+  { id:"f5",   name:"Fastest 5",  desc:"First to 5 crossed words",                       test:(g,s)=>count(g,s)>=5 },
+  { id:"c4",   name:"4 Corners",  desc:"First and last word of the top and bottom rows", test:(g,s)=>corners(g,s) },
+  { id:"r1",   name:"1st Row",    desc:"All 5 words in the top row",                     test:(g,s)=>rowDone(g,0,s) },
+  { id:"r2",   name:"2nd Row",    desc:"All 5 words in the middle row",                  test:(g,s)=>rowDone(g,1,s) },
+  { id:"r3",   name:"3rd Row",    desc:"All 5 words in the bottom row",                  test:(g,s)=>rowDone(g,2,s) },
+  { id:"full", name:"Full House", desc:"All 15 words on the ticket",                     test:(g,s)=>count(g,s)===15 }
+];
+
+/* ---------- helpers ---------- */
+const $ = id => document.getElementById(id);
+const wordFor = n => WORDS[n-1];
+const slug = name => name.toLowerCase().replace(/\s+/g,"-");
+const shuffle = a => { for (let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];} return a; };
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+function count(g,s){ let c=0; for (const r of g) for (const v of r) if (v && s.has(v)) c++; return c; }
+function cellsOf(g,r){ return g[r].filter(v=>v>0); }
+function rowDone(g,r,s){ const c=cellsOf(g,r); return c.length===5 && c.every(v=>s.has(v)); }
+function corners(g,s){ const ok=a=>a.length&&s.has(a[0])&&s.has(a[a.length-1]); return ok(cellsOf(g,0))&&ok(cellsOf(g,2)); }
+/* deterministic candy/snowflake choice per player and word, so it looks the same after a reload */
+function styleFor(id, n){
+  let h = 0; for (const ch of (id + ":" + n)) h = (h*31 + ch.charCodeAt(0)) | 0;
+  return Math.abs(h) % 2 ? "candy" : "frost";
+}
+function makeTicket(){
+  let g;
+  do{
+    g = [0,1,2].map(()=>Array(9).fill(0));
+    for (let r=0;r<3;r++) shuffle([0,1,2,3,4,5,6,7,8]).slice(0,5).forEach(c=>g[r][c]=1);
+  } while (g.some((_,c)=>g.every(row=>row[c]===0)));
+  for (let c=0;c<9;c++){
+    const rows=[0,1,2].filter(r=>g[r][c]);
+    const lo=c*10+1, hi=Math.min(N,c*10+10);
+    const picks=shuffle(Array.from({length:hi-lo+1},(_,i)=>lo+i)).slice(0,rows.length).sort((a,b)=>a-b);
+    rows.forEach((r,i)=>g[r][c]=picks[i]);
+  }
+  return g;
+}
+
+/* ---------- live state (mirrors the database) ---------- */
+let sb = null;
+let players = {};            // id -> { id, name, grid, crossed:[] }
+let game = { drawn:[], awards:{} };
+let me = null;               // the name the viewer picked
+let busy = false;
+let lastDrawnCount = null;
+let crossing = false;
+const SAVED_NAME = "housie-name";
+
+/* turns a Supabase error into readable text, so the real cause shows on screen */
+function errText(e){
+  if (!e) return "unknown error";
+  return [e.message, e.details, e.hint, e.code ? "code " + e.code : ""].filter(Boolean).join(" | ");
+}
+function setStatus(text, bad){
+  const s = $("status"); s.textContent = text; s.classList.toggle("bad", !!bad);
+}
+function toast(msg){
+  const el = $("toast"); el.textContent = msg; el.classList.add("show");
+  clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove("show"), 3200);
+}
+function me_rec(){ return me ? players[slug(me)] : null; }
+
+/* ---------- connect, load, seed, listen ---------- */
+async function start(){
+  buildNames();
+  if (typeof window.supabase === "undefined"){
+    setStatus("Could not load the database library. Check your internet connection and reload the page.", true); return;
+  }
+  if (!SUPABASE_URL.startsWith("https://") || SUPABASE_ANON_KEY.startsWith("PASTE")){
+    $("setupWarn").hidden = false; setStatus("Not connected yet", true);
+    return;
+  }
+  try {
+    sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+      auth: { persistSession:false, autoRefreshToken:false, detectSessionInUrl:false }
+    });
+  }
+  catch(e){ setStatus("Connection error: " + e.message, true); return; }
+  await loadAll();
+  await seedMissing();
+  subscribe();
+  // come back to the same ticket after a refresh or a phone call
+  const saved = localStorage.getItem(SAVED_NAME);
+  if (saved && PLAYERS.includes(saved)) enter(saved);
+}
+
+async function loadAll(){
+  const [g, p] = await Promise.all([
+    sb.from("game").select("*").eq("id", 1).single(),
+    sb.from("players").select("*")
+  ]);
+  if (g.data) applyGame(g.data);
+  if (p.data){ p.data.forEach(applyPlayer); }
+  if (g.error || p.error) setStatus("Could not load the game: " + errText(g.error || p.error), true);
+}
+
+/* every name gets a ticket once, and existing tickets are never replaced */
+async function seedMissing(){
+  const missing = PLAYERS.filter(n => !players[slug(n)]);
+  const failures = [];
+  // one row at a time, so a single failure shows its exact cause and doesn't block the rest
+  for (const n of missing){
+    const { error } = await sb.from("players").insert({ id: slug(n), name: n, grid: makeTicket(), crossed: [] });
+    if (error && !/duplicate|23505/i.test(errText(error))) failures.push(n + ": " + errText(error));
+  }
+  await loadAll();
+  if (failures.length) setStatus("Could not create tickets. " + failures[0], true);
+}
+
+function subscribe(){
+  sb.channel("housie")
+    .on("postgres_changes", { event:"*", schema:"public", table:"game" }, p => applyGame(p.new))
+    .on("postgres_changes", { event:"*", schema:"public", table:"players" }, p => applyPlayer(p.new))
+    .subscribe(status => {
+      if (status === "SUBSCRIBED"){ setStatus("Live"); loadAll(); }
+      else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") setStatus("Reconnecting…", true);
+    });
+}
+
+function applyGame(row){
+  const newDrawn = row.drawn || [];
+  const isNew = lastDrawnCount !== null && newDrawn.length > lastDrawnCount;
+  game = { drawn: newDrawn, awards: row.awards || {} };
+  lastDrawnCount = newDrawn.length;
+  if (isNew && me) playReveal(newDrawn[newDrawn.length-1]);
+  render();
+  if (me === HOST) checkPrizes();
+}
+
+function applyPlayer(row){
+  if (!row || !row.id) return;
+  players[row.id] = { id: row.id, name: row.name, grid: row.grid, crossed: row.crossed || [] };
+  render();
+  if (me === HOST) checkPrizes();
+}
+
+/* ---------- screen 1 ---------- */
+function buildNames(){
+  const box = $("names"); box.innerHTML = "";
+  PLAYERS.forEach(p => {
+    const b = document.createElement("button");
+    b.className = "nbtn" + (p === HOST ? " host" : "");
+    if (p === HOST){ const s = document.createElement("small"); s.textContent = "Host"; b.appendChild(s); }
+    b.append(document.createTextNode(p));
+    b.addEventListener("click", () => enter(p));
+    box.appendChild(b);
+  });
+}
+function enter(name){
+  me = name;
+  try { localStorage.setItem(SAVED_NAME, name); } catch(e){}
+  $("home").hidden = true; $("game").hidden = false;
+  window.scrollTo(0,0);
+  render();
+}
+$("back").addEventListener("click", () => {
+  me = null;
+  $("game").hidden = true; $("home").hidden = false; window.scrollTo(0,0);
+});
+
+/* ---------- player: cross a called word (saved to the database) ---------- */
+async function cross(cell, n){
+  const p = me_rec();
+  if (!p || crossing || !game.drawn.includes(n) || p.crossed.includes(n)) return;
+  crossing = true;
+  const style = styleFor(p.id, n);
+  cell.classList.add("animating", style === "frost" ? "c-frost" : "c-candy");
+  addBars(cell, style);
+  await sleep(1300);
+  const crossed = [...p.crossed, n];
+  const { error } = await sb.from("players").update({ crossed }).eq("id", p.id);
+  if (error){ toast("Could not save that. Tap the word again."); }
+  crossing = false;
+}
+
+/* ---------- host only ---------- */
+$("draw").addEventListener("click", async () => {
+  if (me !== HOST || busy || !sb) return;
+  const left = Array.from({length:N},(_,i)=>i+1).filter(n => !game.drawn.includes(n));
+  if (!left.length) return;
+  busy = true; render();
+  const n = left[Math.floor(Math.random()*left.length)];
+  const { error } = await sb.from("game").update({ drawn: [...game.drawn, n] }).eq("id", 1);
+  if (error) toast("Could not call the word. Try again.");
+  busy = false; render();
+});
+
+$("newGame").addEventListener("click", async () => {
+  if (me !== HOST || !sb) return;
+  if (!confirm("Clear all called words and crossed marks? Tickets stay the same.")) return;
+  await sb.from("game").update({ drawn: [], awards: {} }).eq("id", 1);
+  await sb.from("players").update({ crossed: [] }).neq("id", "");
+  toast("New game. Tickets stay the same.");
+});
+
+/* host records prize winners once, so they are never awarded twice */
+let checkingPrizes = false;
+async function checkPrizes(){
+  if (checkingPrizes || !sb) return;
+  const awards = { ...game.awards };
+  let changed = false;
+  for (const p of PRIZES){
+    if (awards[p.id]) continue;
+    const winners = Object.values(players).filter(pl => p.test(pl.grid, new Set(pl.crossed))).map(pl => pl.name);
+    if (winners.length){ awards[p.id] = winners; changed = true; }
+  }
+  if (!changed) return;
+  checkingPrizes = true;
+  const { error } = await sb.from("game").update({ awards }).eq("id", 1);
+  if (!error){
+    const newly = PRIZES.filter(p => awards[p.id] && !game.awards[p.id]);
+    newly.forEach(p => toast("🎉 " + p.name + ": " + awards[p.id].join(", ")));
+  }
+  checkingPrizes = false;
+}
+
+/* ---------- reveal ---------- */
+function playReveal(n){
+  const t = $("trans");
+  t.querySelectorAll(".burst").forEach(b => {
+    const a = Math.random()*Math.PI*2, d = 160+Math.random()*180;
+    b.style.setProperty("--x", Math.cos(a)*d+"px");
+    b.style.setProperty("--y", Math.sin(a)*d+"px");
+  });
+  $("transMsg").textContent = "A word has come…";
+  t.classList.remove("show"); void t.offsetWidth; t.classList.add("show");
+  setTimeout(() => t.classList.remove("show"), 1900);
+}
+
+/* ---------- rendering ---------- */
+function addBars(cell, style){
+  const a = document.createElement("div"); a.className = "bar2 a";
+  const b = document.createElement("div"); b.className = "bar2 b";
+  cell.append(a,b);
+  if (style === "frost"){ const f = document.createElement("div"); f.className = "flake"; f.textContent = "\u2744"; cell.appendChild(f); }
+}
+
+function render(){
+  if (!me) return;
+  const isHost = me === HOST;
+  $("who").textContent = me + (isHost ? " · Host" : "");
+  $("hostPanel").hidden = !isHost;
+  if (isHost){ renderHost(); }
+  renderTicket(me_rec(), $("tg"), $("tname"), $("tsc"), true);
+  renderCalled();
+  renderPrizes();
+}
+
+function renderHost(){
+  $("hcall").textContent = game.drawn.length ? wordFor(game.drawn[game.drawn.length-1]) : "\u2014";
+  $("hcount").textContent = game.drawn.length + " of " + N + " called · " + Object.keys(game.awards).length + " of " + PRIZES.length + " prizes claimed";
+  $("draw").disabled = busy || game.drawn.length >= N;
+  const b = $("board"); b.innerHTML = "";
+  for (let n=1;n<=N;n++){
+    const d = document.createElement("div");
+    d.className = "bc" + (game.drawn.includes(n) ? " on" : "");
+    d.textContent = wordFor(n);
+    b.appendChild(d);
+  }
+  const sel = $("viewPick");
+  if (!sel.options.length){
+    PLAYERS.filter(p => p !== HOST).forEach(p => {
+      const o = document.createElement("option"); o.value = slug(p); o.textContent = p; sel.appendChild(o);
+    });
+    sel.addEventListener("change", renderHost);
+  }
+  const rec = players[sel.value] || players[slug(PLAYERS[1])];
+  if (rec){
+    sel.value = rec.id;
+    $("vname").textContent = rec.name;
+    $("vsc").textContent = rec.crossed.length + " / 15 crossed";
+    renderTicket(rec, $("vtg"), null, null, false);
+  }
+}
+
+function renderTicket(rec, tg, nameEl, scEl, interactive){
+  tg.innerHTML = "";
+  if (!rec){
+    const p = document.createElement("div"); p.className = "empty"; p.textContent = "Loading your ticket…";
+    tg.appendChild(p); return;
+  }
+  if (nameEl) nameEl.textContent = rec.name;
+  if (scEl) scEl.textContent = rec.crossed.length + " / 15 crossed";
+  for (let r=0;r<3;r++) for (let col=0;col<9;col++){
+    const v = rec.grid[r][col];
+    const cell = document.createElement("div");
+    if (!v){ cell.className = "tc blank"; tg.appendChild(cell); continue; }
+    const isCrossed = rec.crossed.includes(v);
+    const callable = interactive && game.drawn.includes(v) && !isCrossed;
+    cell.className = "tc" + (isCrossed ? " crossed" : "") + (callable ? " callable" : "");
+    const s = document.createElement("span"); s.textContent = wordFor(v); cell.appendChild(s);
+    if (isCrossed){
+      const st = styleFor(rec.id, v);
+      cell.classList.add(st === "frost" ? "c-frost" : "c-candy");
+      addBars(cell, st);
+    }
+    if (callable) cell.addEventListener("click", () => cross(cell, v));
+    tg.appendChild(cell);
+  }
+}
+
+function renderCalled(){
+  const box = $("called"); box.innerHTML = "";
+  if (!game.drawn.length){ box.innerHTML = '<div class="empty">No words yet. Advaiit will start soon.</div>'; return; }
+  [...game.drawn].reverse().forEach((n,i) => {
+    const c = document.createElement("span");
+    c.className = "chip" + (i===0 ? " top" : "");
+    c.textContent = wordFor(n);
+    box.appendChild(c);
+  });
+}
+
+function renderPrizes(){
+  const box = $("prizes"); box.innerHTML = "";
+  const open = PRIZES.filter(p => !game.awards[p.id]);
+  if (!open.length){ box.innerHTML = '<div class="empty">All prizes have been claimed.</div>'; return; }
+  for (const p of open){
+    const d = document.createElement("div"); d.className = "prize";
+    const l = document.createElement("span"); l.textContent = p.name;
+    const sm = document.createElement("small"); sm.textContent = p.desc; l.appendChild(sm);
+    const r = document.createElement("span"); r.textContent = "open";
+    d.append(l, r); box.appendChild(d);
+  }
+}
+
+start();
+</script>
+</body>
+</html>
